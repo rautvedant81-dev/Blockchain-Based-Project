@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PharmaGuard | Blockchain-Anchored Telemetry Audit Trail</title>
+  <!-- Google Fonts & Font Awesome Icons -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <!-- Chart.js for real-time telemetry graphs -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+
+  <!-- Top Navigation Header -->
+  <header class="app-header">
+    <div class="header-container">
+      <div class="brand">
+        <i class="fa-solid fa-cubes-stacked brand-icon"></i>
+        <div>
+          <h1>PharmaGuard <span class="badge-prototype">Student Prototype v1.0</span></h1>
+          <p class="subtitle">Blockchain-Anchored Immutable Telemetry Audit Trail for Cold-Chain Logistics</p>
+        </div>
+      </div>
+      <div class="chain-badge">
+        <span class="status-dot active"></span>
+        <div class="chain-details">
+          <span class="chain-mode">{{ chain_info.mode }}</span>
+          <span class="contract-addr" title="{{ chain_info.contract_address }}">Contract: {{ chain_info.contract_address[:10] }}...{{ chain_info.contract_address[-6:] }}</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Application Container -->
+  <main class="main-container">
+
+    <!-- KPI Metric Cards -->
+    <section class="kpi-grid">
+      <div class="kpi-card">
+        <div class="kpi-icon blue"><i class="fa-solid fa-database"></i></div>
+        <div class="kpi-content">
+          <span class="kpi-label">Total Readings</span>
+          <h2 id="metric-total">{{ stats.total_records }}</h2>
+          <span class="kpi-sub">SQLite Local Persistence</span>
+        </div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-icon green"><i class="fa-solid fa-circle-check"></i></div>
+        <div class="kpi-content">
+          <span class="kpi-label">Normal Readings</span>
+          <h2 id="metric-normal">{{ stats.normal_count }}</h2>
+          <span class="kpi-sub">Within 2.0°C - 8.0°C Safe Band</span>
+        </div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-icon red"><i class="fa-solid fa-triangle-exclamation"></i></div>
+        <div class="kpi-content">
+          <span class="kpi-label">Excursions Detected</span>
+          <h2 id="metric-excursions">{{ stats.excursion_count }}</h2>
+          <span class="kpi-sub">Out-of-Specification Alerts</span>
+        </div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-icon purple"><i class="fa-solid fa-link"></i></div>
+        <div class="kpi-content">
+          <span class="kpi-label">On-Chain Anchors</span>
+          <h2 id="metric-anchored">{{ stats.anchored_count }}</h2>
+          <span class="kpi-sub">SHA-256 Hashes Anchored</span>
+        </div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-icon teal"><i class="fa-solid fa-temperature-half"></i></div>
+        <div class="kpi-content">
+          <span class="kpi-label">Average Temp</span>
+          <h2 id="metric-avg-temp">{{ stats.avg_temperature }} °C</h2>
+          <span class="kpi-sub">Mean Shipment Sensor</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Control Actions & Simulator Toolbar -->
+    <section class="toolbar-section">
+      <div class="toolbar-left">
+        <div class="batch-select-wrapper">
+          <label for="batch-select"><i class="fa-solid fa-box"></i> Batch:</label>
+          <select id="batch-select" onchange="loadRecords()">
+            {% for b in batches %}
+            <option value="{{ b.batch_id }}">{{ b.batch_id }} ({{ b.product_name }})</option>
+            {% endfor %}
+          </select>
+          <button class="btn btn-outline" onclick="openNewBatchModal()"><i class="fa-solid fa-plus"></i> New Batch</button>
+        </div>
+      </div>
+      <div class="toolbar-right">
+        <button class="btn btn-primary" onclick="generateReading(false)"><i class="fa-solid fa-play"></i> Generate Normal Reading</button>
+        <button class="btn btn-secondary" onclick="generateBatch(5)"><i class="fa-solid fa-forward"></i> Generate 5 Samples</button>
+        <div class="dropdown">
+          <button class="btn btn-warning dropdown-toggle"><i class="fa-solid fa-fire"></i> Trigger Excursion <i class="fa-solid fa-caret-down"></i></button>
+          <div class="dropdown-menu">
+            <a href="#" onclick="generateReading(true, 'HIGH_TEMP')"><i class="fa-solid fa-temperature-arrow-up"></i> High Temp (Overheat: 12-20°C)</a>
+            <a href="#" onclick="generateReading(true, 'LOW_TEMP')"><i class="fa-solid fa-temperature-arrow-down"></i> Low Temp (Freezing: -3 to 0°C)</a>
+            <a href="#" onclick="generateReading(true, 'HIGH_HUMIDITY')"><i class="fa-solid fa-droplet"></i> High Humidity Spike (&gt;75%)</a>
+          </div>
+        </div>
+        <button class="btn btn-icon" onclick="loadRecords()" title="Refresh Dashboard"><i class="fa-solid fa-arrows-rotate"></i></button>
+      </div>
+    </section>
+
+    <!-- Telemetry Trend Chart -->
+    <section class="chart-section">
+      <div class="section-header">
+        <div class="title-with-icon">
+          <i class="fa-solid fa-chart-line"></i>
+          <h3>Real-Time Cold-Chain Telemetry Profile</h3>
+        </div>
+        <div class="chart-legend-custom">
+          <span class="legend-item"><span class="dot green"></span> Compliant (2.0°C - 8.0°C)</span>
+          <span class="legend-item"><span class="dot red"></span> Excursion Alert</span>
+        </div>
+      </div>
+      <div class="chart-container">
+        <canvas id="telemetryChart"></canvas>
+      </div>
+    </section>
+
+    <!-- Audit Trail Table Section -->
+    <section class="table-section">
+      <div class="section-header">
+        <div class="title-with-icon">
+          <i class="fa-solid fa-shield-halved"></i>
+          <h3>Immutable Audit Trail (SQLite Persistence + Smart Contract Anchors)</h3>
+        </div>
+        <span class="table-subtitle">Each record is canonicalized, hashed with SHA-256, and anchored on-chain.</span>
+      </div>
+
+      <div class="table-responsive">
+        <table class="audit-table">
+          <thead>
+            <tr>
+              <th>Seq #</th>
+              <th>Record ID</th>
+              <th>Timestamp (UTC)</th>
+              <th>Temp (°C)</th>
+              <th>Humidity</th>
+              <th>Status</th>
+              <th>SHA-256 Digest (On-Chain)</th>
+              <th>Tx Hash & Block</th>
+              <th>Integrity Actions</th>
+            </tr>
+          </thead>
+          <tbody id="audit-table-body">
+            <tr>
+              <td colspan="9" class="text-center py-4 text-muted">Loading telemetry records...</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Technical Boundary & Educational Notice -->
+    <footer class="system-footer">
+      <div class="footer-notice">
+        <h4><i class="fa-solid fa-circle-info"></i> Academic Prototype Demonstration Note</h4>
+        <p>
+          This system demonstrates a <strong>tamper-evident audit trail</strong> by separating readable application data (SQLite) 
+          from cryptographic anchoring (Ethereum smart contract). An anchored hash makes historical alteration <em>detectable</em> upon verification. 
+          It does not validate physical sensor authenticity or replace pharmaceutical validation under 21 CFR Part 11.
+        </p>
+      </div>
+    </footer>
+  </main>
+
+  <!-- Modal 1: Cryptographic Verification -->
+  <div id="verifyModal" class="modal">
+    <div class="modal-content modal-lg">
+      <div class="modal-header">
+        <div class="modal-title">
+          <i class="fa-solid fa-fingerprint"></i>
+          <h3>Cryptographic Record Verification</h3>
+        </div>
+        <button class="modal-close" onclick="closeModal('verifyModal')">&times;</button>
+      </div>
+      <div class="modal-body" id="verify-modal-body">
+        <div class="spinner-center">
+          <i class="fa-solid fa-spinner fa-spin fa-2x"></i>
+          <p>Recomputing canonical hash and querying smart contract...</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal 2: Tamper Simulation Tool -->
+  <div id="tamperModal" class="modal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <div class="modal-title text-danger">
+          <i class="fa-solid fa-user-secret"></i>
+          <h3>Simulate Database Tampering</h3>
+        </div>
+        <button class="modal-close" onclick="closeModal('tamperModal')">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p class="text-muted mb-3">
+          This test utility simulates an attacker or rogue administrator modifying values directly in the local SQLite database. 
+          Because the original record's hash is anchored on the blockchain, this alteration will be immediately detected upon next verification.
+        </p>
+        <form id="tamper-form" onsubmit="executeTamper(event)">
+          <input type="hidden" id="tamper-record-id">
+          <div class="form-group mb-3">
+            <label>Record ID</label>
+            <input type="text" id="tamper-display-id" class="form-control" readonly>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>Tampered Temperature (°C)</label>
+              <input type="number" step="0.1" id="tamper-temp" class="form-control" required>
+              <small class="form-text">e.g. Change 4.5°C to 24.0°C to hide cold-chain damage</small>
+            </div>
+            <div class="form-group">
+              <label>Tampered Humidity (%)</label>
+              <input type="number" step="0.1" id="tamper-humidity" class="form-control" required>
+            </div>
+          </div>
+          <div class="modal-actions mt-4">
+            <button type="button" class="btn btn-outline" onclick="closeModal('tamperModal')">Cancel</button>
+            <button type="submit" class="btn btn-danger"><i class="fa-solid fa-pen-to-square"></i> Apply Tampered Values</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal 3: New Batch -->
+  <div id="batchModal" class="modal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <div class="modal-title">
+          <i class="fa-solid fa-box-open"></i>
+          <h3>Register Pharmaceutical Shipment Batch</h3>
+        </div>
+        <button class="modal-close" onclick="closeModal('batchModal')">&times;</button>
+      </div>
+      <div class="modal-body">
+        <form id="batch-form" onsubmit="createBatch(event)">
+          <div class="form-group mb-3">
+            <label>Batch / Lot ID</label>
+            <input type="text" id="new-batch-id" class="form-control" placeholder="e.g. BATCH-INSULIN-2026-X" required>
+          </div>
+          <div class="form-group mb-3">
+            <label>Product Name</label>
+            <input type="text" id="new-batch-product" class="form-control" placeholder="e.g. Human Insulin 100 IU/mL" required>
+          </div>
+          <div class="form-row mb-3">
+            <div class="form-group">
+              <label>Min Temp Target (°C)</label>
+              <input type="number" step="0.5" id="new-batch-min" class="form-control" value="2.0" required>
+            </div>
+            <div class="form-group">
+              <label>Max Temp Target (°C)</label>
+              <input type="number" step="0.5" id="new-batch-max" class="form-control" value="8.0" required>
+            </div>
+          </div>
+          <div class="modal-actions mt-4">
+            <button type="button" class="btn btn-outline" onclick="closeModal('batchModal')">Cancel</button>
+            <button type="submit" class="btn btn-primary"><i class="fa-solid fa-check"></i> Create Batch</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>
+

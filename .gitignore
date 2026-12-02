@@ -1,0 +1,19 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+venv/
+.venv/
+
+# Node / Hardhat
+node_modules/
+cache/
+artifacts/
+
+# Local runtime database & Office lock files
+data/*.db
+data/*.sqlite*
+.~lock.*
+*.tmp
