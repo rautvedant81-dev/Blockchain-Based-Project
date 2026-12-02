@@ -1,6 +1,5 @@
 # PharmaGuard: Blockchain-Anchored Immutable Telemetry Audit Trail
 > **Pharma Supply Chain Cold-Chain Integrity Verification System**  
-> *A Zero-Investment, Software-Only Student Prototype (20-Day Build Roadmap)*
 
 ---
 
